@@ -1,12 +1,9 @@
 # libvips-ffm
 
-JDK 26 Panama FFM bindings for the **libvips 8.18** C API, with
-self-contained libvips 8.18.3 binaries for macOS ARM64, Windows x64, and
-glibc Linux x64. No JNI and no host libvips installation are required.
+libvips 8.18 for Java, with the native libraries (8.18.3) included. Nothing to install and no JNI: the bindings
+use Panama FFM. Needs JDK 26.
 
-## Maven
-
-Use the Java API jar plus the native classifier for the deployment platform:
+## Use
 
 ```xml
 <dependency>
@@ -23,11 +20,10 @@ Use the Java API jar plus the native classifier for the deployment platform:
 </dependency>
 ```
 
-Available classifiers are `macos-arm64`, `windows-x64`, and `linux-x64`.
-Production applications normally select one with Maven OS-activated profiles
-or produce one distribution per platform.
+Classifiers: `macos-arm64`, `windows-x64` and `linux-x64` (glibc).
 
-On the module path, declare both modules:
+Run with `--enable-native-access=ALL-UNNAMED`. On the module path, run with
+`--enable-native-access=libvips.ffm` and declare both modules:
 
 ```java
 module your.application {
@@ -36,15 +32,7 @@ module your.application {
 }
 ```
 
-`libvips.ffm.natives` is the stable automatic-module name of each classified
-native jar. Start a modular application with
-`--enable-native-access=libvips.ffm`. On the class path, use
-`--enable-native-access=ALL-UNNAMED`.
-
-## Java API
-
-`VipsImage` owns a native image reference and must be closed. Operations are
-lazy until a result is written.
+Close every `VipsImage`. Nothing is computed until a result is written.
 
 ```java
 import io.github.ghosthack.libvipsffm.VipsImage;
@@ -55,73 +43,27 @@ try (VipsImage source = VipsImage.fromFile(input);
 }
 ```
 
-Encoded memory and memory output are supported as well:
+`VipsImage` covers load, save, thumbnail, resize, crop, autorotate, invert and raw pixels, and also reads and
+writes encoded bytes (`fromBytes`, `writeToBuffer`). Input bytes stay in memory until every image made from them
+is closed. For the C functions, use `io.github.ghosthack.libvipsffm.libvips.Vips`.
 
-```java
-byte[] png;
-try (VipsImage source = VipsImage.fromBytes(jpeg);
-     VipsImage small = source.thumbnail(320)) {
-    png = small.writeToBuffer(".png");
-}
-```
+## Formats
 
-Buffer-backed lazy pipelines retain their input memory until every derived
-image has closed. Convenience operations currently cover load, save,
-thumbnail, resize, crop, autorotate, invert, and raw interleaved pixels.
-The jextract-generated `io.github.ghosthack.libvipsffm.libvips.Vips` class
-exposes the curated low-level C surface for advanced use.
-
-## Native resolution
-
-`LibVipsLibs` resolves in this order:
-
-1. `-Dlibvipsffm.libdir=<directory>` or `LIBVIPS_FFM_LIBDIR`;
-2. the matching classified native jar, extracted under the user cache and
-   verified against its SHA-256 manifest;
-3. a host libvips visible through `java.library.path`.
-
-Set `-Dlibvipsffm.cachedir=<directory>` to replace the extraction cache root.
-The explicit library-directory override is also the LGPL replacement
-mechanism.
-
-## Building and testing
-
-JDK 26 is required. The Maven wrapper pins Maven 3.9.16:
-
-```sh
-./build-natives/build-pdfium.sh macos-arm64
-./build-natives/macos-arm64.sh
-./mvnw clean verify
-./integration-tests/verify-jpms.sh macos-arm64
-```
-
-Use the matching PDFium and platform scripts for `linux-x64` or `windows-x64`.
-The scripts compile libvips, PDFium, and every distributed dependency from
-checksum- or commit-pinned source. They stage the complete relocatable shared
-library closure rather than using a host installation or repackaging a
-prebuilt libvips distribution. `jextract/gen-bindings.sh` regenerates bindings
-with OpenJDK jextract 25+ and preserves the portable 64-bit `size_t`
-correction needed on Windows.
-
-GitHub CI is the release builder and repeats the image-processing and JPMS
-smoke tests on macOS ARM64, Windows x64, and Ubuntu 24.04 x64. The three LAN
-nodes can run the same scripts for development verification. See
-[PUBLISHING.md](PUBLISHING.md) for the Maven Central release flow and
-[ROADMAP.md](ROADMAP.md) for the ordered next steps.
-
-The reviewed native feature set includes libjpeg-turbo JPEG, PNG, TIFF, WebP,
-GIF decoding through nsgif, AVIF decoding through dav1d, HEIC decoding through
-libde265, UltraHDR, JPEG XL, SVG through librsvg, PDF through V8-free PDFium,
-and JPEG 2000 through OpenJPEG. GIF and AVIF encoding are deliberately absent.
-ImageMagick, GraphicsMagick, Poppler, x265/HEIC encoding, and dynamic libvips
-modules are explicitly excluded. The complete matrix and the consequences of
-every optional integration are recorded in
+JPEG, UltraHDR, PNG, TIFF, WebP, JPEG XL, JPEG 2000, SVG and PDF. SVG, PDF, GIF, AVIF and HEIC are read only.
+ImageMagick, Poppler and dynamic libvips modules are left out. Full list:
 [LIBVIPS-INTEGRATIONS.md](LIBVIPS-INTEGRATIONS.md).
 
-## Licensing
+## Where the libraries come from
 
-The binding and convenience code is MIT. Classified native jars contain a
-from-source libvips build and its dynamically linked runtime closure. Each jar
-includes the libvips LGPL-2.1 text, per-component license material, exact
-vcpkg component versions, build inputs, hashes, and corresponding-source/build
-information. See [THIRD-PARTY.md](THIRD-PARTY.md).
+1. `-Dlibvipsffm.libdir=<directory>` or `LIBVIPS_FFM_LIBDIR`: your own libvips. This is also how to replace it
+   under the LGPL.
+2. The natives jar, extracted to the user cache and checked against its SHA-256 manifest. Move the cache with
+   `-Dlibvipsffm.cachedir=<directory>`.
+3. A libvips found through `java.library.path`.
+
+## More
+
+[Building](docs/building.md), [publishing](PUBLISHING.md), [roadmap](ROADMAP.md).
+
+The Java code is MIT. The natives jars carry libvips (LGPL-2.1) and its dependencies, with their license texts,
+versions, hashes and build information. See [THIRD-PARTY.md](THIRD-PARTY.md).
