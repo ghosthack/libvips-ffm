@@ -103,7 +103,7 @@ jobs:
             mingw-w64-x86_64-ninja
             mingw-w64-x86_64-pkgconf
             mingw-w64-x86_64-python
-            mingw-w64-x86_64-tools
+            mingw-w64-ucrt-x86_64-tools
       - name: Prepare vcpkg binary cache
         run: |
           cache_path="$(cygpath -m "$RUNNER_TEMP")/vcpkg-binary-cache"

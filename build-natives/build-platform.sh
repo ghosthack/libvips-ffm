@@ -284,8 +284,11 @@ if [ "$PLATFORM" = windows-x64 ]; then
   if [ -f "$PREFIX/lib/pdfium.dll.lib" ]; then
     cp "$PREFIX/lib/pdfium.dll.lib" "$PREFIX/lib/pdfium.lib"
   fi
-  if [ ! -f "$PREFIX/lib/libpdfium.dll.a" ] && command -v gendef >/dev/null 2>&1; then
-    (cd "$PREFIX/lib" && gendef "$PREFIX/bin/pdfium.dll" &&
+  # MSYS2 stopped building mingw-w64-tools for MINGW64 (Oct 2026); gendef only
+  # reads the DLL, so the UCRT64 build of it works as well.
+  GENDEF="$(command -v gendef || command -v /ucrt64/bin/gendef || true)"
+  if [ ! -f "$PREFIX/lib/libpdfium.dll.a" ] && [ -n "$GENDEF" ]; then
+    (cd "$PREFIX/lib" && "$GENDEF" "$PREFIX/bin/pdfium.dll" &&
       dlltool -d pdfium.def -D pdfium.dll -l libpdfium.dll.a)
   fi
 fi
@@ -583,7 +586,7 @@ python3 "$ROOT/build-natives/collect-rust-licenses.py" \
 
 if [ "$PLATFORM" = windows-x64 ]; then
   mkdir -p "$DEST/licenses/mingw-runtime"
-  for component in gcc-libs libwinpthread winpthreads; do
+  for component in gcc-libs cc-libs libwinpthread winpthreads; do
     if [ -d "$MINGW_PREFIX_POSIX/share/licenses/$component" ]; then
       cp -R "$MINGW_PREFIX_POSIX/share/licenses/$component" \
         "$DEST/licenses/mingw-runtime/"
@@ -611,7 +614,7 @@ HEIC decode smoke: $HEIC_FIXTURE_URL -> 451x461 PNG
 AVIF decode smoke: $AVIF_FIXTURE_URL -> 800x533 PNG via dav1d
 Meson options: $RECORDED_VIPS_OPTIONS
 compiler: $(${CC:-cc} --version 2>/dev/null | head -1 || true)
-MinGW runtime packages: $(if command -v pacman >/dev/null 2>&1; then pacman -Q mingw-w64-x86_64-gcc-libs mingw-w64-x86_64-libwinpthread 2>/dev/null | tr '\n' ';'; fi)
+MinGW runtime packages: $(if command -v pacman >/dev/null 2>&1; then pacman -Q 2>/dev/null | grep -E '^mingw-w64-x86_64-(gcc-libs|cc-libs|libwinpthread) ' | tr '\n' ';'; fi)
 replacement: set LIBVIPS_FFM_LIBDIR or -Dlibvipsffm.libdir
 EOF
 
